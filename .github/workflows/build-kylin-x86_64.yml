@@ -1,0 +1,105 @@
+name: Build WMS & WCS for Kylin x86_64 (Pake)
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+env:
+  NODE_VERSION: "22"
+  PNPM_VERSION: "10.26.2"
+
+jobs:
+  build-pake-apps:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        app:
+          - name: wms
+            display_title: WMS
+            url: http://127.0.0.1:81
+            icon: assets/wms-logo.png
+            log_file: logs/wms.log
+          - name: wcs
+            display_title: WCS
+            url: http://127.0.0.1:82
+            icon: assets/wcs-logo.png
+            log_file: logs/wcs.log
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install system dependencies for Tauri / WebKit on Ubuntu 24.04
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev \
+            build-essential \
+            curl \
+            wget \
+            file \
+            libxdo-dev \
+            libssl-dev \
+            libayatana-appindicator3-dev \
+            librsvg2-dev \
+            patchelf \
+            squashfs-tools
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: ${{ env.PNPM_VERSION }}
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo and pnpm dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/bin/
+            ~/.cargo/registry/index/
+            ~/.cargo/registry/cache/
+            ~/.cargo/git/db/
+            ~/.cache/pnpm
+          key: pake-kylin-x64-${{ runner.os }}-${{ hashFiles('**/Cargo.lock', '**/pnpm-lock.yaml') }}
+          restore-keys: |
+            pake-kylin-x64-${{ runner.os }}-
+
+      - name: Install pake-cli
+        run: npm install -g pake-cli
+
+      - name: Build ${{ matrix.app.display_title }} (${{ matrix.app.url }})
+        run: |
+          pake "${{ matrix.app.url }}" \
+            --name "${{ matrix.app.name }}" \
+            --icon "${{ github.workspace }}/${{ matrix.app.icon }}" \
+            --fullscreen
+
+      - name: Collect build artifacts and log file
+        run: |
+          mkdir -p dist-bundle
+          find . -maxdepth 4 \( -name "*.deb" -o -name "*.AppImage" \) -exec cp {} dist-bundle/ \;
+          if [ -f "${{ matrix.app.log_file }}" ]; then
+            cp "${{ matrix.app.log_file }}" "dist-bundle/${{ matrix.app.name }}.log"
+          fi
+          ls -lh dist-bundle/
+
+      - name: Upload Artifact (${{ matrix.app.name }})
+        uses: actions/upload-artifact@v4
+        with:
+          name: kylin-x86_64-${{ matrix.app.name }}
+          path: dist-bundle/*
+          retention-days: 14
