@@ -1,4 +1,4 @@
-name: Build WMS & WCS for Kylin x86_64 (webkit2gtk-4.0)
+name: Build WMS & WCS AppImage for Kylin x86_64
 
 on:
   workflow_dispatch:
@@ -14,11 +14,9 @@ env:
   PNPM_VERSION: "10.26.2"
   PAKE_CLI_VERSION: "2.6.0"
   RUST_TOOLCHAIN: "1.88.0"
-  OPENSSL_STATIC: "1"
-  CARGO_FEATURE_VENDORED: "1"
 
 jobs:
-  build-pake-apps:
+  build-appimage:
     runs-on: ubuntu-22.04
     timeout-minutes: 30
     strategy:
@@ -40,14 +38,12 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Install system dependencies for webkit2gtk-4.0 on Ubuntu 22.04
+      - name: Install system dependencies for AppImage on Ubuntu 22.04
         run: |
           sudo apt-get update
           sudo apt-get install -y \
             libwebkit2gtk-4.0-dev \
             build-essential \
-            perl \
-            pkg-config \
             curl \
             wget \
             file \
@@ -82,9 +78,9 @@ jobs:
             ~/.cargo/registry/cache/
             ~/.cargo/git/db/
             ~/.cache/pnpm
-          key: pake-kylin22-rust${{ env.RUST_TOOLCHAIN }}-openssl-static-x64-${{ runner.os }}-${{ hashFiles('**/Cargo.lock', '**/pnpm-lock.yaml') }}
+          key: pake-kylin22-appimage-rust${{ env.RUST_TOOLCHAIN }}-x64-${{ runner.os }}-${{ hashFiles('**/Cargo.lock', '**/pnpm-lock.yaml') }}
           restore-keys: |
-            pake-kylin22-rust${{ env.RUST_TOOLCHAIN }}-openssl-static-x64-${{ runner.os }}-
+            pake-kylin22-appimage-rust${{ env.RUST_TOOLCHAIN }}-x64-${{ runner.os }}-
 
       - name: Install pake-cli (${{ env.PAKE_CLI_VERSION }})
         run: npm install -g pake-cli@${{ env.PAKE_CLI_VERSION }}
@@ -94,20 +90,21 @@ jobs:
           pake "${{ matrix.app.url }}" \
             --name "${{ matrix.app.name }}" \
             --icon "${{ github.workspace }}/${{ matrix.app.icon }}" \
+            --targets appimage \
             --fullscreen
 
-      - name: Collect build artifacts and log file
+      - name: Collect AppImage artifact and log file
         run: |
-          mkdir -p dist-bundle
-          find . -maxdepth 4 \( -name "*.deb" -o -name "*.AppImage" \) -exec cp {} dist-bundle/ \;
+          mkdir -p dist-appimage
+          find . -maxdepth 5 -name "*.AppImage" -exec cp {} dist-appimage/ \;
           if [ -f "${{ matrix.app.log_file }}" ]; then
-            cp "${{ matrix.app.log_file }}" "dist-bundle/${{ matrix.app.name }}.log"
+            cp "${{ matrix.app.log_file }}" "dist-appimage/${{ matrix.app.name }}.log"
           fi
-          ls -lh dist-bundle/
+          ls -lh dist-appimage/
 
-      - name: Upload Artifact (${{ matrix.app.name }})
+      - name: Upload AppImage Artifact (${{ matrix.app.name }})
         uses: actions/upload-artifact@v4
         with:
-          name: kylin-x86_64-${{ matrix.app.name }}
-          path: dist-bundle/*
+          name: kylin-x86_64-${{ matrix.app.name }}-appimage
+          path: dist-appimage/*
           retention-days: 14
