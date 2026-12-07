@@ -1,4 +1,4 @@
-name: Build WMS & WCS for Kylin x86_64 (Pake)
+name: Build WMS & WCS for Kylin x86_64 (webkit2gtk-4.0)
 
 on:
   workflow_dispatch:
@@ -12,6 +12,7 @@ permissions:
 env:
   NODE_VERSION: "22"
   PNPM_VERSION: "10.26.2"
+  PAKE_CLI_VERSION: "2.6.0"
 
 jobs:
   build-pake-apps:
@@ -36,7 +37,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Install system dependencies for Tauri / WebKit on Ubuntu 24.04
+      - name: Install system dependencies for webkit2gtk-4.0 on Ubuntu 22.04
         run: |
           sudo apt-get update
           sudo apt-get install -y \
@@ -74,12 +75,12 @@ jobs:
             ~/.cargo/registry/cache/
             ~/.cargo/git/db/
             ~/.cache/pnpm
-          key: pake-kylin-x64-${{ runner.os }}-${{ hashFiles('**/Cargo.lock', '**/pnpm-lock.yaml') }}
+          key: pake-kylin22-x64-${{ runner.os }}-${{ hashFiles('**/Cargo.lock', '**/pnpm-lock.yaml') }}
           restore-keys: |
-            pake-kylin-x64-${{ runner.os }}-
+            pake-kylin22-x64-${{ runner.os }}-
 
-      - name: Install pake-cli
-        run: npm install -g pake-cli
+      - name: Install pake-cli (${{ env.PAKE_CLI_VERSION }})
+        run: npm install -g pake-cli@${{ env.PAKE_CLI_VERSION }}
 
       - name: Build ${{ matrix.app.display_title }} (${{ matrix.app.url }})
         run: |
